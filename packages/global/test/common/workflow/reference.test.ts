@@ -359,3 +359,46 @@ describe('areWorkflowValueTypesCompatible', () => {
     expect(areWorkflowValueTypesCompatible({ expected, actual })).toBe(compatible);
   });
 });
+
+describe('getWorkflowReferenceSourceNodes edge indexing', () => {
+  it('traverses a large graph with a single edge scan', () => {
+    const nodeCount = 2000;
+    const nodes = new Map<string, StoreNodeItemType>(
+      Array.from({ length: nodeCount + 1 }, (_, index) => [
+        `node-${index}`,
+        {
+          nodeId: `node-${index}`,
+          name: `node-${index}`,
+          flowNodeType: FlowNodeTypeEnum.code,
+          inputs: [],
+          outputs: []
+        }
+      ])
+    );
+    const edges = Array.from({ length: nodeCount }, (_, index) => ({
+      source: `node-${index}`,
+      target: `node-${index + 1}`
+    }));
+    let edgeScans = 0;
+    const trackedEdges = new Proxy(edges, {
+      get(target, property, receiver) {
+        if (property === Symbol.iterator) {
+          return function* () {
+            edgeScans++;
+            yield* target;
+          };
+        }
+        return Reflect.get(target, property, receiver);
+      }
+    }) as typeof edges;
+
+    const sources = getWorkflowReferenceSourceNodes({
+      nodeId: `node-${nodeCount}`,
+      getNodeById: (id) => nodes.get(id),
+      edges: trackedEdges
+    });
+
+    expect(sources).toHaveLength(nodeCount);
+    expect(edgeScans).toBe(1);
+  });
+});
