@@ -30,6 +30,16 @@ export const isWorkflowInputReferenceForValidation = ({
     isLegacyWorkflowDatasetFilterReference(value));
 
 /**
+ * 选择知识库契约是否声明为 datasetId 字符串数组。
+ * 系统工具契约仍可能声明选择器对象数组（datasetId + 可选展示快照），此时不能折叠成 id。
+ */
+const isDatasetIdArraySchema = (schema: Record<string, unknown>) => {
+  const items = schema.items as { type?: string | string[] } | undefined;
+  const type = Array.isArray(items?.type) ? items.type : [items?.type];
+  return type.includes('string');
+};
+
+/**
  * 将编辑态输入投影为校验使用的运行时值，不修改原对象。
  * 标签过滤空条件视为空字符串；平台授权移除不消费的 value，兼容旧表单残留。
  * 手动凭证及其他字段保留原样，继续由严格 Schema 校验。
@@ -63,6 +73,7 @@ export const getWorkflowInputValueForValidation = ({
   if (
     getSelectedInputRenderType(input) === FlowNodeInputTypeEnum.selectDataset &&
     input.customJsonSchema &&
+    isDatasetIdArraySchema(input.customJsonSchema) &&
     Array.isArray(value)
   ) {
     return mapSelectedDatasetsToIds(value);
